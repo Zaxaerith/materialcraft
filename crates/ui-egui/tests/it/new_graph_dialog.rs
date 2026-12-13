@@ -92,3 +92,44 @@ fn the_dialog_opens_on_the_current_template_and_dismisses_with_cancel() {
     harness.run_steps(4);
     assert!(!harness.state().ui.windows.new_graph, "Cancel closes the dialog");
 }
+
+#[test]
+fn a_panorama_card_makes_a_graph_wider_than_high() {
+    use materialcraft_engine::samples::TemplateCategory;
+    let mut harness = harness();
+    open(&mut harness, "ui.newGraph");
+    harness.state_mut().ui.new_graph_category = Some(TemplateCategory::Environment);
+    harness.run_steps(2);
+
+    harness.get(By::new().role(Role::ListItem).label_contains("Environment panorama")).click();
+    harness.run_steps(2);
+    harness.get(By::new().role(Role::Button).label("Create")).click();
+    harness.run_steps(6);
+
+    let [width, height] = harness.state().session.graph().unwrap().size;
+    assert!(width > height, "the panorama is wider than high: {:?}", [width, height]);
+}
+
+#[test]
+fn the_category_and_the_filter_narrow_the_cards() {
+    use materialcraft_engine::samples::TemplateCategory;
+    let mut harness = harness();
+    open(&mut harness, "ui.newGraph");
+    // The window's grid of templates, not the panels behind the window
+    let cards = |harness: &Harness<'static, MaterialCraftApp>| -> Vec<String> {
+        let grid = harness.get(By::new().label("Templates"));
+        grid.query_all(By::new().role(Role::ListItem)).map(|card| card.accesskit_node().label().unwrap_or_default()).collect()
+    };
+
+    harness.state_mut().ui.new_graph_category = Some(TemplateCategory::Filter);
+    harness.run_steps(2);
+    let filters = cards(&harness);
+    assert!(!filters.is_empty() && filters.iter().all(|card| card.starts_with("Image filter") || card.starts_with("Pattern generator")), "{filters:?}");
+
+    harness.state_mut().ui.new_graph_category = Some(TemplateCategory::Empty);
+    harness.state_mut().ui.new_graph_shows_function = false;
+    harness.run_steps(2);
+    let empty = cards(&harness);
+    assert!(empty.iter().any(|card| card.starts_with("Empty")), "the empty material graph stays: {empty:?}");
+    assert!(!empty.iter().any(|card| card.starts_with("Function graph")), "the filter hides function graphs: {empty:?}");
+}

@@ -7,7 +7,7 @@ use materialcraft_core::{Graph, Package, Resource, ResourceBytes};
 use materialcraft_formats::{Depth, encode, output_name};
 
 use crate::commands::{CommandSpec, always, bad, boolp, has_graph, has_package, strp, u64p};
-use crate::samples::{TEMPLATES, template};
+use crate::samples::{TEMPLATES, find as find_template, template};
 use crate::{ExportRequest, Result, Session, cmd};
 
 pub(crate) fn specs() -> Vec<CommandSpec> {
@@ -17,7 +17,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
             "Graph...",
             ["File", "New"],
             Some("Ctrl+N"),
-            "{name?, folder?, kind? (material|function), template? (see graph.templates), size? (px, power of two), height? (px, power of two; default size), document? (open package id), newPackage?} adds a graph and opens it",
+            "{name?, folder?, kind? (material|function), template? (see graph.templates), size? (px, power of two), height? (px, power of two; default size, or half of it for a panorama template), document? (open package id), newPackage?} adds a graph and opens it",
             always,
             new_graph
         ),
@@ -51,9 +51,20 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
             has_package,
             import_bitmap
         ),
-        cmd!("graph.templates", "Graph templates", [], None, "{} lists the templates for file.new", always, |_, _| Ok(json!(
-            TEMPLATES.iter().map(|(id, l)| json!({"id": id, "label": l})).collect::<Vec<_>>()
-        ))),
+        cmd!(
+            "graph.templates",
+            "Graph templates",
+            [],
+            None,
+            "{} lists the templates for file.new: id, label, category (material|sample|filter|environment|scan|empty) and widthPerHeight (2 for a panorama)",
+            always,
+            |_, _| Ok(json!(
+                TEMPLATES
+                    .iter()
+                    .map(|t| json!({"id": t.id, "label": t.label, "category": t.category.id(), "widthPerHeight": t.width_per_height}))
+                    .collect::<Vec<_>>()
+            ))
+        ),
     ]
 }
 
@@ -65,13 +76,11 @@ fn new_graph(session: &mut Session, parameters: &J) -> Result<J> {
     };
 
     let template_id = strp(parameters, "template").unwrap_or("pbr");
-    let label = if kind == materialcraft_core::GraphKind::Function {
-        "Function Graph"
-    } else {
-        TEMPLATES.iter().find(|entry| entry.0 == template_id).map_or("Graph", |entry| entry.1)
-    };
+    let material_template = find_template(template_id).filter(|_| kind == materialcraft_core::GraphKind::Material);
+    let label = if kind == materialcraft_core::GraphKind::Function { "Function Graph" } else { material_template.map_or("Graph", |found| found.label) };
     let width = u64p(parameters, "size").unwrap_or(u64::from(materialcraft_core::DEFAULT_PARENT_SIZE));
-    let height = u64p(parameters, "height").unwrap_or(width);
+    // A panorama template is half as high as it is wide unless the height is given
+    let height = u64p(parameters, "height").unwrap_or_else(|| material_template.map_or(width, |found| found.height_for(width)));
     let [width_log2, height_log2] = [width, height].map(Graph::parent_size_log2);
     let base = strp(parameters, "name").map(str::to_string).unwrap_or_else(|| label.replace(' ', "_"));
     let folder = strp(parameters, "folder").unwrap_or("");

@@ -42,7 +42,12 @@ pub struct UiState {
     pub new_graph_linked: bool,
     /// The category of templates shown; `None` lists them all
     #[serde(skip)]
-    pub new_graph_category: Option<materialcraft_engine::core::GraphKind>,
+    pub new_graph_category: Option<materialcraft_engine::samples::TemplateCategory>,
+    /// The templates show as a list of rows instead of a grid of cards
+    pub new_graph_list: bool,
+    /// The filter menu's choices: templates of material graphs and of function graphs are listed
+    pub new_graph_shows_material: bool,
+    pub new_graph_shows_function: bool,
     /// The package a new graph goes in; `None` is a new package
     #[serde(skip)]
     pub new_graph_package: Option<u64>,
@@ -90,11 +95,14 @@ impl Default for UiState {
             recent: Vec::new(),
             new_graph_kind: materialcraft_engine::core::GraphKind::Material,
             new_graph_template: "pbr".into(),
-            new_graph_name: "New_graph".into(),
+            new_graph_name: "Material_Graph".into(),
             new_graph_size: materialcraft_engine::core::DEFAULT_PARENT_SIZE,
             new_graph_height: materialcraft_engine::core::DEFAULT_PARENT_SIZE,
             new_graph_linked: true,
             new_graph_category: None,
+            new_graph_list: false,
+            new_graph_shows_material: true,
+            new_graph_shows_function: true,
             new_graph_package: None,
             export: crate::export::ExportSettings::default(),
             export_tab: crate::export::ExportTab::default(),

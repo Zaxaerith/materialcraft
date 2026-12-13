@@ -7,18 +7,39 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 
 #[test]
 fn every_template_cooks_cleanly() {
+    use materialcraft_engine::samples::TemplateCategory;
     let mut s = sample_session();
-    for (id, _) in materialcraft_engine::samples::TEMPLATES {
+    for template in materialcraft_engine::samples::TEMPLATES {
+        let id = template.id;
         run(&mut s, "file.new", json!({"template": id, "size": 128}));
         let c = s.cook().clone();
         let g = s.graph().unwrap();
         for (nid, r) in &c.nodes {
             assert!(r.error.is_none(), "{id}: node {} ({}) failed: {:?}", nid.0, g.node(*nid).unwrap().def, r.error);
         }
-        if *id != "empty" {
-            assert!(!s.material_maps().is_empty(), "{id} has no outputs");
+        if id != "empty" {
+            assert!(g.nodes.iter().any(|node| node.def == "output" && g.input_of(node.id, "input").is_some()), "{id} has no connected output");
+        }
+        // Templates that make a material fill the 3D view's channels; filters and panoramas output plain images
+        if matches!(template.category, TemplateCategory::Material | TemplateCategory::Sample | TemplateCategory::Scan) {
+            assert!(!s.material_maps().is_empty(), "{id} has no material outputs");
         }
     }
+}
+
+#[test]
+fn a_panorama_template_is_half_as_high_unless_a_height_is_given() {
+    let mut s = sample_session();
+    let listed = run(&mut s, "graph.templates", json!({}));
+    let panorama = listed.as_array().unwrap().iter().find(|t| t["widthPerHeight"] == 2).expect("a panorama template is listed");
+    let id = panorama["id"].as_str().unwrap();
+
+    run(&mut s, "file.new", json!({"template": id, "size": 512}));
+    let [width, height] = s.graph().unwrap().size;
+    assert!(width > height, "the panorama is wider than high: {:?}", [width, height]);
+    run(&mut s, "file.new", json!({"template": id, "size": 512, "height": 512}));
+    let [width, height] = s.graph().unwrap().size;
+    assert_eq!(width, height, "a given height wins");
 }
 
 #[test]
@@ -604,7 +625,8 @@ fn every_template_is_opaque_in_the_3d_view() {
     // Template base colors must stay opaque in the 3D view
     let mut s = sample_session();
     s.graph_mut().unwrap().size = [6; 2];
-    for (id, _) in materialcraft_engine::samples::TEMPLATES {
+    for template in materialcraft_engine::samples::TEMPLATES {
+        let id = template.id;
         run(&mut s, "file.new", json!({"template": id, "size": 64}));
         s.cook();
         for (usage, img) in s.material_maps() {

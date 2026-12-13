@@ -69,7 +69,9 @@ pub mod pattern;
 mod plugin_manager;
 #[path = "preference/mod.rs"]
 pub mod preferences;
+mod template_browser;
 mod template_card;
+mod template_glyph;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod updates_ui;
 mod user_directory;

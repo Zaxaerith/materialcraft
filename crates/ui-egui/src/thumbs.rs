@@ -149,7 +149,8 @@ fn library_render(library: &Arc<NodeLibrary>, key: &LibraryThumb, side: u32, can
     }
 }
 
-/// The one source of template pictures, for Home and the New graph dialog alike; the function template is blank.
+/// The one source of template pictures, for Home and the New graph window alike. A card with a drawn glyph (the
+/// function graph, filters, generators, panoramas) asks for none.
 pub struct TemplateSource;
 
 impl ThumbSource<ThumbKey> for TemplateSource {
@@ -160,7 +161,7 @@ impl ThumbSource<ThumbKey> for TemplateSource {
 
     fn render(&self, key: &ThumbKey, request: &ThumbRequest) -> ThumbRender {
         match key {
-            ThumbKey::Template(id) if id != crate::template_card::FUNCTION_TEMPLATE => {
+            ThumbKey::Template(id) if crate::template_card::find(id).is_some_and(|card| card.glyph().is_none()) => {
                 let (id, side) = (id.clone(), request.side);
                 ThumbRender::Later(Box::new(move |cancel: &Cancel| render_template(&id, side, cancel)))
             }
