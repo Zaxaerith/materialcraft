@@ -12,9 +12,11 @@ use craft_ui::list::{List, ListRow, ThumbAspect, ThumbSize};
 use craft_ui::menu::{Menu, MenuItem};
 use craft_ui::pickers::Select;
 use craft_ui::primitives::{ContentPainterCx, Thumbnails};
+use craft_ui::runtime::env::Env;
 use craft_ui::shell::ThumbKey;
-use craft_ui::tile_grid::{BadgeKind, BadgeSlot, CardMark, Tile, TileBadge, TileGrid, TileGroup};
-use egui::{Align, Layout, Rect, Ui};
+use craft_ui::style::{RuleKind, StyleCx, TypeRole};
+use craft_ui::tile_grid::{BadgeKind, BadgeSlot, CardMark, Tile, TileBadge, TileGrid, TileGridOutput, TileGroup};
+use egui::{Align, Layout, Rect, Stroke, Ui, pos2};
 use materialcraft_engine::samples::TemplateCategory;
 
 use crate::i18n::tr;
@@ -120,7 +122,30 @@ pub(crate) fn cards(
                 let info = TileBadge::new(BadgeSlot::EndTop, BadgeKind::Glyph(IconId::new("info")), Tone::Neutral, Some(tr(card.description).into()));
                 Tile::new(tr(card.label)).detail(tr(card.kind_label())).thumb(ThumbAspect::SQUARE, paint(card)).badge(info)
             });
+        heading_rules(ui, &shown, &groups);
         chosen(shown.response.events, &cards)
+    }
+}
+
+/// A divider from the end of each heading's title to the grid's far edge, so every category reads as a titled section
+fn heading_rules(ui: &Ui, shown: &TileGridOutput<String>, groups: &[TileGroup<String>]) {
+    let env = Env::of(ui);
+    let style = StyleCx::of_env(ui.ctx(), &env);
+    let control = style.control();
+    let rule = style.rule(RuleKind::Divider);
+    let stroke = Stroke::new(rule.width.points(ui.ctx().pixels_per_point()), rule.color);
+    let grid = &shown.response.response;
+    let painter = ui.ctx().layer_painter(grid.layer_id).with_clip_rect(grid.rect);
+    for (index, rect) in &shown.headers {
+        let Some(group) = groups.get(*index) else { continue };
+
+        // A heading row sets its title in the body face after the control's start padding
+        let title_end = control.pad_x + style.text_width(TypeRole::Body, &group.title) + control.gap;
+        let y = painter.round_to_pixel_center(rect.center().y);
+        let (from, to) = if env.direction.is_rtl() { (rect.left(), rect.right() - title_end) } else { (rect.left() + title_end, rect.right()) };
+        if from < to {
+            painter.line_segment([pos2(from, y), pos2(to, y)], stroke);
+        }
     }
 }
 
