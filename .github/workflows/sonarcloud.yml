@@ -16,4 +16,7 @@ concurrency:
 jobs:
   sonarcloud:
     uses: storytold/craft-common-actions/.github/workflows/sonarcloud.yml@main
+    with:
+      # The shared coverage runner installs Mesa Vulkan for these compute parity tests.
+      cargo-features: materialcraft-render/compute-adapter-tests
     secrets: inherit
